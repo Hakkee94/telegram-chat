@@ -167,3 +167,14 @@ AI_API_BASE  — базовый адрес OpenAI-совместимого API,
 - [HTTP API для получения уведомлений](https://green-api.com/telegram/docs/api/receiving/technology-http-api/)
 - [CheckAccount](https://green-api.com/telegram/docs/api/service/CheckAccount/)
 - [Статусы исходящих сообщений](https://green-api.com/telegram/docs/api/receiving/notifications-format/statuses/OutgoingMessageStatus/)
+
+## Экосистема проектов
+
+Четыре связанных проекта одного портфолио:
+
+| Проект | Роль |
+|---|---|
+| [rag-chat](https://github.com/Hakkee94/rag-chat) | RAG-чат: полный конвейер и веб-интерфейс |
+| [rag-mcp](https://github.com/Hakkee94/rag-mcp) | База знаний как MCP-инструмент для Claude/ZCode |
+| [rag-agent](https://github.com/Hakkee94/rag-agent) | Python-агент с вызовом инструментов (FastAPI) |
+| [telegram-chat](https://github.com/Hakkee94/telegram-chat) | Telegram-клиент с AI-резюме переписки |
