@@ -1,9 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import ts from 'typescript';
-import {readFile} from 'node:fs/promises';
-async function load(path) {const source=await readFile(new URL(path,import.meta.url),'utf8');const {outputText}=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}});return import('data:text/javascript;base64,'+Buffer.from(outputText).toString('base64'));}
-const {selectRecentMessages,buildTranscript,buildSummaryPrompt,parseSummary,requestSummary}=await load('../lib/chat/ai.ts');
+import {loadModule as load} from './load-module.mjs';
+const {selectRecentMessages,buildTranscript,buildSummaryPrompt,parseSummary,requestSummary}=await load('lib/chat/ai.ts');
 const message=(id,text,outgoing=false,time=1)=>({id,text,time,outgoing,status:outgoing?'accepted':undefined});
 test('selectRecentMessages keeps newest within the count cap and returns oldest-first order',()=>{const many=Array.from({length:60},(_,i)=>message(`m${i}`,`сообщение ${i}`,false,i));const picked=selectRecentMessages(many,40);assert.equal(picked.length,40);assert.equal(picked[0].text,'сообщение 20');assert.equal(picked.at(-1).text,'сообщение 59');});
 test('selectRecentMessages caps total length from the newest side and skips empty texts',()=>{const messages=[message('a','  '),message('b','x'.repeat(6000)),message('c','y'.repeat(6000)),message('d','tail')];const picked=selectRecentMessages(messages);assert.deepEqual(picked.map(m=>m.text),['y'.repeat(6000),'tail']);assert.deepEqual(picked.map(m=>m.outgoing),[false,false]);});

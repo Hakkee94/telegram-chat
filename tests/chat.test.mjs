@@ -1,10 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import ts from 'typescript';
-import {readFile} from 'node:fs/promises';
-async function load(path) {const source=await readFile(new URL(path,import.meta.url),'utf8');const {outputText}=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}});return import('data:text/javascript;base64,'+Buffer.from(outputText).toString('base64'));}
-const {normalizePhone,applyNotice,upsertMessage}=await load('../lib/chat/model.ts');
-const {POST}=await load('../app/api/green/route.ts');
+import {loadModule as load} from './load-module.mjs';
+const {normalizePhone,applyNotice,upsertMessage}=await load('lib/chat/model.ts');
+const {POST}=await load('app/api/green/route.ts');
 test('normalizes international numbers; rejects malformed input',()=>{assert.equal(normalizePhone('8 (999) 123-45-67'),'79991234567');assert.equal(normalizePhone('+375 29 123 45 67'),'375291234567');assert.equal(normalizePhone('+1 (202) 555-0100'),'12025550100');assert.equal(normalizePhone('+374 99 123456'),'37499123456');assert.throws(()=>normalizePhone('abc79991234567'));assert.throws(()=>normalizePhone('123'));});
 const body={typeWebhook:'incomingMessageReceived',idMessage:'incoming-1',timestamp:1700000000,senderData:{chatId:'123',chatName:'Анна'},messageData:{textMessageData:{textMessage:'Привет'}}};
 test('incoming reply routes by canonical Telegram ID and duplicate ACK delivery is idempotent',()=>{const chats=[{id:'123',name:'+79991234567',messages:[]},{id:'456',name:'Другой чат',messages:[]}];const received=applyNotice(chats,body);assert.equal(received[0].messages.length,1);assert.equal(received[1].messages.length,0);assert.equal(applyNotice(received,body)[0].messages.length,1);});

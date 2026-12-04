@@ -2,6 +2,7 @@
 
 import {useEffect, useRef, useState, type FormEvent} from 'react';
 import {ApiError, callApi, delay, errorText, type Credentials} from '@/lib/chat/api';
+import {buildDemoChats, demoReply} from '@/lib/chat/demo';
 import {
   applyNotice,
   deliveryStatus,
@@ -14,6 +15,8 @@ import {
 
 const MESSAGE_LIMIT = 4096;
 const MAX_RETRY_DELAY = 30_000;
+const DEMO_READ_AFTER_MS = 600;
+const DEMO_REPLY_AFTER_MS = 1600;
 
 type NotificationResponse = {
   receiptId: number;
@@ -34,17 +37,23 @@ export function useTelegram() {
   const [sending, setSending] = useState(false);
   const [newChat, setNewChat] = useState(false);
   const [query, setQuery] = useState('');
+  const [demo, setDemo] = useState(false);
 
   const lifetime = useRef(new AbortController());
   const sendLock = useRef(false);
   const createLock = useRef(false);
   const statuses = useRef(new Map<string, Delivery>());
+  const demoTimers = useRef<number[]>([]);
+  const demoReplies = useRef(0);
 
   const chat = chats.find((item) => item.id === active);
   const text = drafts[active] || '';
 
   useEffect(() => {
-    return () => lifetime.current.abort();
+    return () => {
+      lifetime.current.abort();
+      clearDemoTimers();
+    };
   }, []);
 
   useEffect(() => {
@@ -233,6 +242,7 @@ export function useTelegram() {
 
       setCredentials(nextCredentials);
       setConnection('Подключено');
+      exitDemo();
       return true;
     } catch (connectException) {
       if (!signal.aborted) setError(errorText(connectException));
@@ -255,11 +265,94 @@ export function useTelegram() {
     setNewChat(false);
     setQuery('');
     statuses.current.clear();
+    exitDemo();
+  }
+
+  // Пример переписки без Telegram: интерфейс можно посмотреть,
+  // не регистрируясь в GREEN-API.
+  function loadDemo() {
+    lifetime.current.abort();
+    lifetime.current = new AbortController();
+    clearDemoTimers();
+    demoReplies.current = 0;
+
+    const demoChats = buildDemoChats();
+    setCredentials(null);
+    setChats(demoChats);
+    setActive(demoChats[0]?.id ?? '');
+    setDrafts({});
+    setPhone('');
+    setError('');
+    setPollError('');
+    setConnection('Демо-режим');
+    setNewChat(false);
+    setQuery('');
+    setDemo(true);
+  }
+
+  function exitDemo() {
+    clearDemoTimers();
+    setDemo(false);
+  }
+
+  function clearDemoTimers() {
+    for (const timer of demoTimers.current) clearTimeout(timer);
+    demoTimers.current = [];
+  }
+
+  // В демо сообщение никуда не уходит: отметка «прочитано» и ответ-заготовка
+  // появляются по таймеру, как будто собеседник ответил.
+  function sendInDemo(content: string, targetChatId: string) {
+    const localId = crypto.randomUUID();
+
+    setChats((current) =>
+      upsertMessage(current, targetChatId, {
+        id: localId,
+        text: content,
+        time: Date.now(),
+        outgoing: true,
+        status: 'accepted',
+      }),
+    );
+
+    demoTimers.current.push(
+      window.setTimeout(() => {
+        setChats((current) =>
+          current.map((item) =>
+            item.id !== targetChatId
+              ? item
+              : {
+                  ...item,
+                  messages: item.messages.map((message) =>
+                    message.id === localId ? {...message, status: 'read' as const} : message,
+                  ),
+                },
+          ),
+        );
+      }, DEMO_READ_AFTER_MS),
+      window.setTimeout(() => {
+        const reply = demoReply(demoReplies.current);
+        demoReplies.current += 1;
+        setChats((current) =>
+          upsertMessage(current, targetChatId, {
+            id: `demo-reply-${demoReplies.current}`,
+            text: reply,
+            time: Date.now(),
+            outgoing: false,
+          }),
+        );
+      }, DEMO_REPLY_AFTER_MS),
+    );
   }
 
   async function createChat(event: FormEvent) {
     event.preventDefault();
     if (createLock.current) return;
+
+    if (demo) {
+      setError('В демо-режиме новый чат недоступен. Подключите GREEN-API через меню.');
+      return;
+    }
 
     if (!credentials) {
       setError('Сначала подключите GREEN-API через меню.');
@@ -313,6 +406,17 @@ export function useTelegram() {
 
   async function send() {
     if (sendLock.current) return;
+
+    // В демо-режиме учётных данных нет, поэтому его ветка идёт первой.
+    if (demo) {
+      if (active && text.trim() && text.length <= MESSAGE_LIMIT) {
+        setError('');
+        setDrafts((current) => ({...current, [active]: ''}));
+        sendInDemo(text.trim(), active);
+      }
+      return;
+    }
+
     if (!credentials) {
       setError('Сначала подключите GREEN-API через меню.');
       return;
@@ -416,7 +520,9 @@ export function useTelegram() {
     sending,
     newChat,
     query,
+    demo,
     connect,
+    loadDemo,
     logout,
     createChat,
     send,

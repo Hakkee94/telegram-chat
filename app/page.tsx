@@ -24,6 +24,8 @@ export default function Home() {
       pollError={chat.pollError}
       connection={chat.connection}
       newChat={chat.newChat}
+      demo={chat.demo}
+      onLoadDemo={chat.loadDemo}
       creating={chat.creating}
       sending={chat.sending}
       credentials={Boolean(chat.credentials)}

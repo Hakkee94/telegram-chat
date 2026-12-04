@@ -46,3 +46,6 @@ next-env.d.ts
 /work/
 
 !.env.example
+
+# typescript build cache
+tsconfig.tsbuildinfo

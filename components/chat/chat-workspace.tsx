@@ -13,6 +13,7 @@ import {
   MessageCircle,
   MoreVertical,
   Pencil,
+  Play,
   Search,
   Send,
   TriangleAlert,
@@ -50,6 +51,8 @@ export type ChatWorkspaceProps = {
   creating: boolean;
   sending: boolean;
   credentials: boolean;
+  /** Демо-режим: пример переписки без Telegram. */
+  demo: boolean;
   connectionOpen: boolean;
   connecting: boolean;
   connectionError: string;
@@ -60,6 +63,7 @@ export type ChatWorkspaceProps = {
   onNewChat: (open: boolean) => void;
   onClearError: () => void;
   onLogout: () => void;
+  onLoadDemo: () => void;
   onCreateChat: (event: FormEvent) => void;
   onSend: () => void;
   onConnectionOpen: (open: boolean) => void;
@@ -92,6 +96,11 @@ export function ChatWorkspace(props: ChatWorkspaceProps) {
 
   return (
     <main className={`workspace telegram-wallpaper ${props.active ? 'has-active' : ''}`}>
+      <span
+        className="wallpaper-pattern"
+        style={{backgroundImage: "url('telegram-pattern.svg')"}}
+        aria-hidden="true"
+      />
       <ChatSidebar
         {...props}
         visibleChats={visibleChats}
@@ -109,8 +118,37 @@ export function ChatWorkspace(props: ChatWorkspaceProps) {
           />
         ) : (
           <div className="welcome">
-            <span>Выберите чат или начните новую переписку</span>
-            {!props.credentials && <p>Подключите GREEN-API через меню, чтобы начать обмен сообщениями</p>}
+            <div className="welcome-panel">
+              <span>
+                {props.demo ? 'Демо с примером переписки' : 'Выберите чат или начните новую переписку'}
+              </span>
+              {props.demo ? (
+                <p>
+                  Выберите чат в списке или напишите сообщение — ответ появится здесь.
+                  Ничего не отправляется в Telegram.
+                </p>
+              ) : (
+                !props.credentials && (
+                  <>
+                    <p>Подключите GREEN-API через меню, чтобы начать обмен сообщениями</p>
+                    <div className="welcome-actions">
+                      <button type="button" className="welcome-action primary" onClick={props.onLoadDemo}>
+                        <Play size={16} />
+                        Посмотреть демо
+                      </button>
+                      <button
+                        type="button"
+                        className="welcome-action"
+                        onClick={() => props.onConnectionOpen(true)}
+                      >
+                        <KeyRound size={16} />
+                        Подключить GREEN-API
+                      </button>
+                    </div>
+                  </>
+                )
+              )}
+            </div>
           </div>
         )}
       </section>
@@ -146,10 +184,12 @@ function ChatSidebar({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="chat-menu">
-            <DropdownMenuItem onSelect={props.onNewChat}>
-              <Pencil />
-              Новый чат
-            </DropdownMenuItem>
+            {!props.demo && (
+              <DropdownMenuItem onSelect={props.onNewChat}>
+                <Pencil />
+                Новый чат
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem onSelect={() => props.onConnectionOpen(true)}>
               <KeyRound />
               {props.credentials ? 'Переподключить GREEN-API' : 'Подключить GREEN-API'}
@@ -210,7 +250,14 @@ function ChatSidebar({
                 {props.query ? 'Попробуйте другое имя или номер.' : 'Начните переписку по номеру телефона.'}
               </EmptyDescription>
             </EmptyHeader>
-            {!props.query && <Button variant="link" onClick={props.onNewChat}>Новый чат</Button>}
+            {!props.query && (
+              <>
+                <Button variant="link" onClick={props.onNewChat}>Новый чат</Button>
+                {!props.credentials && (
+                  <Button variant="link" onClick={props.onLoadDemo}>Посмотреть демо</Button>
+                )}
+              </>
+            )}
           </Empty>
         )}
       </div>
@@ -219,9 +266,11 @@ function ChatSidebar({
         <span className={`connection-state ${props.pollError ? 'warning' : ''}`} title={props.connection}>
           {props.connection}
         </span>
-        <Button className="compose-new" aria-label="Новый чат" title="Новый чат" onClick={props.onNewChat}>
-          <Pencil size={24} />
-        </Button>
+        {!props.demo && (
+          <Button className="compose-new" aria-label="Новый чат" title="Новый чат" onClick={props.onNewChat}>
+            <Pencil size={24} />
+          </Button>
+        )}
       </div>
 
       {!props.active && !props.newChat && (props.error || props.pollError) && (
@@ -239,6 +288,9 @@ type ConversationProps = ChatWorkspaceProps & {
 };
 
 function Conversation({chat, textRef, listRef, onNewChat, ...props}: ConversationProps) {
+  // Писать можно, когда аккаунт подключён или включён демо-режим.
+  const canWrite = props.credentials || props.demo;
+
   return (
     <>
       <header className="conversation-head">
@@ -256,7 +308,7 @@ function Conversation({chat, textRef, listRef, onNewChat, ...props}: Conversatio
           <h1>{chat.name}</h1>
           <p>{chat.phone ? `+${chat.phone}` : 'Telegram'}</p>
         </div>
-        <AiSummaryPanel key={chat.id} chat={chat} />
+        <AiSummaryPanel key={chat.id} chat={chat} demo={props.demo} />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon" className="icon-button" aria-label="Действия чата">
@@ -264,7 +316,7 @@ function Conversation({chat, textRef, listRef, onNewChat, ...props}: Conversatio
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="chat-menu">
-            <DropdownMenuItem onSelect={onNewChat}><Pencil />Новый чат</DropdownMenuItem>
+            {!props.demo && <DropdownMenuItem onSelect={onNewChat}><Pencil />Новый чат</DropdownMenuItem>}
             <DropdownMenuItem onSelect={props.onLogout}><LogOut />Выйти</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -305,7 +357,7 @@ function Conversation({chat, textRef, listRef, onNewChat, ...props}: Conversatio
           <textarea
             ref={textRef}
             aria-label="Сообщение"
-            placeholder={props.credentials ? 'Сообщение' : 'Подключите GREEN-API через меню'}
+            placeholder={canWrite ? 'Сообщение' : 'Подключите GREEN-API через меню'}
             rows={1}
             maxLength={TELEGRAM_MESSAGE_LENGTH}
             value={props.text}
@@ -321,7 +373,7 @@ function Conversation({chat, textRef, listRef, onNewChat, ...props}: Conversatio
             type="submit"
             className="send-button"
             aria-label="Отправить сообщение"
-            disabled={props.sending || !props.text.trim() || !props.credentials}
+            disabled={props.sending || !props.text.trim() || !canWrite}
           >
             {props.sending ? <LoaderCircle className="spin" /> : <Send size={22} />}
           </Button>

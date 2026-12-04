@@ -4,11 +4,12 @@ import {useState} from 'react';
 import {LoaderCircle, Sparkles, X} from 'lucide-react';
 import {Button} from '@/components/ui/button';
 import type {Chat} from '@/lib/chat/model';
-import {requestSummary} from '@/lib/chat/ai';
+import {requestSummary, SUMMARY_NEEDS_SERVER} from '@/lib/chat/ai';
+import {demoSummary} from '@/lib/chat/demo';
 
 type AiSummaryState = 'idle' | 'loading' | 'done' | 'error';
 
-export function AiSummaryPanel({chat}: {chat: Chat}) {
+export function AiSummaryPanel({chat, demo = false}: {chat: Chat; demo?: boolean}) {
   const [state, setState] = useState<AiSummaryState>('idle');
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<string[]>([]);
@@ -22,6 +23,13 @@ export function AiSummaryPanel({chat}: {chat: Chat}) {
     setState('loading');
     setOpen(true);
     setError('');
+
+    // В демо-режиме модель не вызывается: показываем заготовку.
+    if (demo) {
+      setItems(demoSummary(chat.id));
+      setState('done');
+      return;
+    }
 
     try {
       setItems(await requestSummary(chat.messages));
@@ -64,16 +72,19 @@ export function AiSummaryPanel({chat}: {chat: Chat}) {
           {state === 'error' && (
             <div className="ai-summary-error" role="alert">
               {error}
-              <button onClick={run}>Повторить</button>
+              {error !== SUMMARY_NEEDS_SERVER && <button onClick={run}>Повторить</button>}
             </div>
           )}
 
           {state === 'done' && (
-            <ul className="ai-summary-list">
+            <>
+              {demo && <p className="ai-summary-note">Пример: в демо резюме отвечает заготовка</p>}
+              <ul className="ai-summary-list">
               {items.map((item, index) => (
                 <li key={index}>{item}</li>
               ))}
-            </ul>
+              </ul>
+            </>
           )}
         </div>
       )}
