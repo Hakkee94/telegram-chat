@@ -1,6 +1,6 @@
 'use client';
 
-import {useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {LoaderCircle, Sparkles, X} from 'lucide-react';
 import {Button} from '@/components/ui/button';
 import type {Chat} from '@/lib/chat/model';
@@ -14,12 +14,24 @@ export function AiSummaryPanel({chat, demo = false}: {chat: Chat; demo?: boolean
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<string[]>([]);
   const [error, setError] = useState('');
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (open) closeRef.current?.focus();
+  }, [open]);
+
+  function close() {
+    setOpen(false);
+    triggerRef.current?.focus();
+  }
 
   if (chat.messages.length < 4) {
     return null;
   }
 
   async function run() {
+    if (state === 'loading') return;
     setState('loading');
     setOpen(true);
     setError('');
@@ -41,15 +53,26 @@ export function AiSummaryPanel({chat, demo = false}: {chat: Chat; demo?: boolean
   }
 
   return (
-    <div className="ai-summary">
+    <div
+      className="ai-summary"
+      onKeyDown={(event) => {
+        if (!open || event.key !== 'Escape') return;
+        event.preventDefault();
+        event.stopPropagation();
+        close();
+      }}
+    >
       <Button
+        ref={triggerRef}
         variant="ghost"
         size="icon"
         className="icon-button"
         aria-label="Резюме переписки от AI"
         title="Резюме переписки от AI"
         onClick={run}
-        disabled={state === 'loading'}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-disabled={state === 'loading'}
       >
         {state === 'loading' ? <LoaderCircle className="spin" /> : <Sparkles />}
       </Button>
@@ -58,7 +81,7 @@ export function AiSummaryPanel({chat, demo = false}: {chat: Chat; demo?: boolean
         <div className="ai-summary-card" role="dialog" aria-label="Резюме переписки">
           <div className="ai-summary-head">
             <strong>Резюме переписки</strong>
-            <button aria-label="Закрыть резюме" onClick={() => setOpen(false)}>
+            <button ref={closeRef} aria-label="Закрыть резюме" onClick={close}>
               <X size={16} />
             </button>
           </div>
